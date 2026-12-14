@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { getCodeFromDeck, getDeckFromCode } = require("../dist/index.js");
+const { getCodeFromDeck, getDeckFromCode, SET_MAP } = require("../dist/index.js");
 const golden = require("./fixtures/golden.json");
 const goldenV6 = require("./fixtures/golden-v6.json");
 
@@ -431,6 +431,75 @@ test.describe("SP (special) number prefix", () => {
       () => getCodeFromDeck(oneCard("VEN-sp1", 3)),
       /Invalid card code/
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LGC (Legacy) — set id 7. Set ids are appended without a version bump, so the
+// ids already handed out must never move, and the new one has to reach the wire.
+// ---------------------------------------------------------------------------
+test.describe("LGC (Legacy) set", () => {
+  test("set ids are append-only: every earlier id is unchanged, LGC is 7", () => {
+    assert.deepEqual(SET_MAP, {
+      OGN: 0, OGS: 1, ARC: 2, SFD: 3, UNL: 4, VEN: 5, RAD: 6, LGC: 7,
+    });
+  });
+
+  test("an LGC card writes set byte 7 (hand-built v3 bytes)", () => {
+    // v3: counts 12..2 empty, count 1 -> 1 group of 1 card (set 7, variant 0,
+    // number 29), sideboard counts 3..1 empty, no champion.
+    const bytes = [(1 << 4) | 3];
+    for (let i = 0; i < 11; i++) bytes.push(0);
+    bytes.push(1, 1, 7, 0, 29);
+    bytes.push(0, 0, 0, 0);
+    const code = getCodeFromDeck(oneCard("LGC-029", 1));
+    assert.equal(code, bytesToBase32(bytes));
+    assert.deepEqual(getDeckFromCode(code).mainDeck, oneCard("LGC-029", 1));
+  });
+
+  test("a Legacy deck round-trips: legend, champion, overnumbered, sideboard", () => {
+    const mainDeck = [
+      { cardCode: "LGC-205", count: 1 }, // Singed, Mad Chemist (legend)
+      { cardCode: "LGC-029", count: 3 }, // Tryndamere, Wrathful (champion)
+      { cardCode: "LGC-095", count: 3 },
+      { cardCode: "LGC-171", count: 3 },
+      { cardCode: "LGC-214", count: 2 },
+      { cardCode: "LGC-239", count: 2 },
+      { cardCode: "OGN-007", count: 7 },
+    ];
+    const sideboard = [
+      { cardCode: "LGC-056", count: 2 },
+      { cardCode: "LGC-135", count: 1 },
+    ];
+    const code = getCodeFromDeck(mainDeck, sideboard, "LGC-029");
+    assert.equal(versionOf(code), 3);
+    assert.deepEqual(shape(getDeckFromCode(code)), {
+      mainDeck: normDeck(mainDeck),
+      sideboard: normDeck(sideboard),
+      champion: "LGC-029",
+      legends: null,
+    });
+  });
+
+  test("an overnumbered printing (LGC-252) is an ordinary number", () => {
+    const code = getCodeFromDeck(oneCard("LGC-252", 1));
+    assert.equal(versionOf(code), 3);
+    assert.deepEqual(getDeckFromCode(code).mainDeck, oneCard("LGC-252", 1));
+  });
+
+  test("LGC legends ride the v6 legends block", () => {
+    const main = [
+      { cardCode: "LGC-205", count: 1 },
+      { cardCode: "LGC-029", count: 3 },
+    ];
+    const code = getCodeFromDeck(main, [], "LGC-029", ["LGC-223", "LGC-252"]);
+    assert.equal(versionOf(code), 6);
+    assert.deepEqual(shape(getDeckFromCode(code)), {
+      mainDeck: normDeck(main),
+      sideboard: [],
+      champion: "LGC-029",
+      legends: ["LGC-223", "LGC-252"],
+    });
   });
 });
 

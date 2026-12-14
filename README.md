@@ -132,6 +132,7 @@ Sets are mapped as follows:
 | 4                  | UNL      | Unleashed       |
 | 5                  | VEN      | Vendetta        |
 | 6                  | RAD      | Radiance        |
+| 7                  | LGC      | Legacy          |
 
 ### Number Prefix Identifiers
 
