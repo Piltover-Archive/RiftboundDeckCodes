@@ -10,6 +10,7 @@ export const SET_MAP: Record<string, number> = {
   UNL: 4,
   VEN: 5,
   RAD: 6,
+  LGC: 7,
 };
 
 /**

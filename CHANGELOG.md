@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-14
+
+### Added
+
+- **LGC Set**: Added `LGC` (id `7`) to the set map for Legacy.
+
+### Compatibility
+
+- No deck-code format version change.
+- Existing deck codes remain stable because the new set ID is appended after `RAD: 6`.
+- ⚠️ Decoders on 1.5.0 or older reject any code containing an `LGC` card with `Unknown set code: 7`. Upgrade every consumer that decodes deck codes before decks with Legacy cards are shared.
+
+---
+
 ## [1.5.0] - 2026-09-19
 
 ### Added
