@@ -16,7 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - No deck-code format version change.
 - Existing deck codes remain stable because the new variant ID is appended after `b: 3`. Every committed golden vector still encodes and decodes byte-identically.
 - Unknown variant bytes (now `5` and above) still throw `Unknown variant code` on decode.
-- ⚠️ Decoders on 1.6.0 or older reject any code containing a `c` card with `Unknown variant code: 4`. Upgrade every consumer that decodes deck codes before decks with `c` cards are shared.
+- ⚠️ Decoders on 1.5.0 and 1.6.0 reject any code containing a `c` card with `Unknown variant code: 4`.
+- ⚠️ Decoders older than 1.5.0 do **not** throw: they silently drop the unknown suffix and return the base card (e.g. `OGN-012c` decodes as `OGN-012`). This applies to any v3–v5 code they can otherwise read; v6 codes are already rejected by their version guard.
+- Upgrade every consumer that decodes deck codes before decks with `c` cards are shared.
 
 ---
 

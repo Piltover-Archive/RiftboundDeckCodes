@@ -160,7 +160,7 @@ Variants are mapped as follows:
 
 > **Note:** Both `s` and `*` are valid suffixes for signed cards (e.g., `OGN-007s` and `OGN-007*` are equivalent). When decoding, `s` is used by default. See [Decoding Options](#decoding-options) for customization.
 
-> **Note:** New variant identifiers are appended without a format version change: `c` (`4`) is written by every code version, not only Version 6. The Version column records the newest format version at the time the identifier was added. Decoders older than 1.7.0 reject a `c` card with `Unknown variant code: 4`.
+> **Note:** New variant identifiers are appended without a format version change: `c` (`4`) is written by every code version, not only Version 6. The Version column records the newest format version at the time the identifier was added. Decoders on 1.5.0 and 1.6.0 reject a `c` card with `Unknown variant code: 4`; decoders older than 1.5.0 silently drop the suffix and return the base card (e.g. `OGN-012c` decodes as `OGN-012`).
 
 > **Note:** Decoding an unrecognised variant identifier throws rather than falling back to the base variant, so a code written by a library with a newer variant fails loudly instead of silently returning a different card. The same applies to unknown set identifiers and unknown number-prefix flags.
 
