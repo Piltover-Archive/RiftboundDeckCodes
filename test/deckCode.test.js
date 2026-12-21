@@ -3,7 +3,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { getCodeFromDeck, getDeckFromCode, SET_MAP } = require("../dist/index.js");
+const {
+  getCodeFromDeck,
+  getDeckFromCode,
+  SET_MAP,
+  VARIANT_MAP,
+} = require("../dist/index.js");
 const golden = require("./fixtures/golden.json");
 const goldenV6 = require("./fixtures/golden-v6.json");
 
@@ -806,15 +811,133 @@ test.describe("fail-loud decoding of unknown v5 tokens", () => {
 });
 
 // ---------------------------------------------------------------------------
+// The `c` variant (id 4). Appended to the map without a format-version bump, so
+// it must ride on whatever version the deck already needs, and every existing
+// code must stay byte-identical.
+// ---------------------------------------------------------------------------
+test.describe("c variant (id 4)", () => {
+  const roundTrip = (main, side = [], champion, legends) =>
+    shape(getDeckFromCode(getCodeFromDeck(main, side, champion, legends)));
+
+  test("is appended after b without renumbering existing ids", () => {
+    assert.deepEqual(VARIANT_MAP, { "": 0, a: 1, s: 2, "*": 2, b: 3, c: 4 });
+  });
+
+  test("is written as variant byte 4 on the wire", () => {
+    // Hand-built v3 body: counts 12..2 empty, count 1 -> 1 group of 1 card
+    // (set 0, variant 4, number 12), empty sideboard, no champion.
+    const bytes = [(1 << 4) | 3];
+    for (let i = 0; i < 11; i++) bytes.push(0);
+    bytes.push(1, 1, 0, 4, 12);
+    bytes.push(0, 0, 0, 0);
+    assert.equal(getCodeFromDeck(oneCard("OGN-012c", 1)), bytesToBase32(bytes));
+  });
+
+  test("normal cards round-trip in the main deck (v3)", () => {
+    const main = [
+      { cardCode: "OGN-007c", count: 3 },
+      { cardCode: "OGN-007", count: 2 },
+      { cardCode: "SFD-015c", count: 1 },
+    ];
+    const code = getCodeFromDeck(main);
+    assert.equal(versionOf(code), 3);
+    assert.deepEqual(shape(getDeckFromCode(code)).mainDeck, normDeck(main));
+  });
+
+  test("rune cards round-trip in the main deck (v4)", () => {
+    const main = [
+      { cardCode: "SFD-R01c", count: 7 },
+      { cardCode: "SFD-R02c", count: 5 },
+      { cardCode: "SFD-R01", count: 2 },
+      { cardCode: "OGN-007", count: 3 },
+    ];
+    const code = getCodeFromDeck(main);
+    assert.equal(versionOf(code), 4);
+    assert.deepEqual(shape(getDeckFromCode(code)).mainDeck, normDeck(main));
+  });
+
+  test("normal and rune cards round-trip in the sideboard", () => {
+    const main = oneCard("OGN-007", 3);
+    const side = [
+      { cardCode: "OGN-022c", count: 2 },
+      { cardCode: "SFD-R03c", count: 1 },
+    ];
+    assert.deepEqual(roundTrip(main, side), {
+      mainDeck: normDeck(main),
+      sideboard: normDeck(side),
+      champion: null,
+      legends: null,
+    });
+  });
+
+  test("a c chosen champion round-trips (normal and rune)", () => {
+    const main = oneCard("OGN-007", 3);
+    assert.equal(roundTrip(main, [], "OGN-103c").champion, "OGN-103c");
+    assert.equal(roundTrip(main, [], "SFD-R01c").champion, "SFD-R01c");
+  });
+
+  test("c additional legends round-trip in order (v6)", () => {
+    const main = oneCard("OGN-004", 3);
+    const legends = ["OGN-292c", "SFD-R02c", "OGN-280"];
+    const code = getCodeFromDeck(main, [], "OGN-009c", legends);
+    assert.equal(versionOf(code), 6);
+    assert.equal(prefixBitOf(code), 1);
+    assert.deepEqual(shape(getDeckFromCode(code)), {
+      mainDeck: normDeck(main),
+      sideboard: [],
+      champion: "OGN-009c",
+      legends,
+    });
+  });
+
+  test("high-copy and SP cards keep the suffix (v5)", () => {
+    const main = [
+      { cardCode: "VEN-097c", count: 20 },
+      { cardCode: "VEN-SP1c", count: 1 },
+    ];
+    const code = getCodeFromDeck(main);
+    assert.equal(versionOf(code), 5);
+    assert.deepEqual(shape(getDeckFromCode(code)).mainDeck, normDeck(main));
+  });
+
+  test("signedSuffix leaves c untouched", () => {
+    const code = getCodeFromDeck([
+      { cardCode: "OGN-007c", count: 1 },
+      { cardCode: "OGN-008*", count: 1 },
+    ]);
+    assert.deepEqual(
+      normDeck(getDeckFromCode(code, { signedSuffix: "*" }).mainDeck),
+      normDeck([
+        { cardCode: "OGN-007c", count: 1 },
+        { cardCode: "OGN-008*", count: 1 },
+      ])
+    );
+  });
+
+  test("every golden vector is still byte-identical", () => {
+    for (const g of [...golden, ...goldenV6]) {
+      const code = getCodeFromDeck(
+        g.input.mainDeck,
+        g.input.sideboard,
+        g.input.chosenChampion,
+        g.input.additionalLegends
+      );
+      assert.equal(code, g.code, g.name);
+      assert.deepEqual(shape(getDeckFromCode(code)), shape(g.decoded), g.name);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Unknown VARIANT bytes fail loud, everywhere. Sets and variants are appended
 // to the maps without a format-version bump (1.3.0 added VEN/RAD that way), so
 // the version guard cannot catch a code written by a newer library. A dropped
 // suffix would silently hand back a different, valid-looking card.
 // ---------------------------------------------------------------------------
 test.describe("unknown variant bytes throw rather than degrading to base", () => {
-  // Variant 4 is the next id a future release would hand out (the map ends at
-  // b = 3), so this is the shape of the code a newer library would emit.
-  const FUTURE = 4;
+  // Variant 5 is the next id a future release would hand out (the map ends at
+  // c = 4), so this is the shape of the code a newer library would emit.
+  const FUTURE = 5;
 
   // v3 body: counts 12..1, all empty except count 1 -> 1 group, 1 card.
   const v3WithVariant = (variant) => {
@@ -841,31 +964,31 @@ test.describe("unknown variant bytes throw rather than degrading to base", () =>
   test("v3 main deck throws", () => {
     assert.throws(
       () => getDeckFromCode(v3WithVariant(FUTURE)),
-      /Unknown variant code: 4/
+      /Unknown variant code: 5/
     );
   });
   test("v5 sparse body (unflagged) throws", () => {
     assert.throws(
       () => getDeckFromCode(v5WithVariant(FUTURE)),
-      /Unknown variant code: 4/
+      /Unknown variant code: 5/
     );
   });
   test("v5 sparse body (flagged) throws", () => {
     assert.throws(
       () => getDeckFromCode(v5FlaggedWithVariant(FUTURE)),
-      /Unknown variant code: 4/
+      /Unknown variant code: 5/
     );
   });
   test("the champion trailer throws, naming the champion", () => {
     assert.throws(
       () => getDeckFromCode(v5ChampionWithVariant(FUTURE)),
-      /Unknown variant code in champion: 4/
+      /Unknown variant code in champion: 5/
     );
   });
   test("the v6 legends block throws, naming the legend", () => {
     assert.throws(
       () => getDeckFromCode(v6LegendWithVariant(FUTURE)),
-      /Unknown variant code in additional legend: 4/
+      /Unknown variant code in additional legend: 5/
     );
   });
 
@@ -880,7 +1003,13 @@ test.describe("unknown variant bytes throw rather than degrading to base", () =>
     ]);
   });
   test("every known variant still decodes", () => {
-    const expected = { 0: "OGN-012", 1: "OGN-012a", 2: "OGN-012s", 3: "OGN-012b" };
+    const expected = {
+      0: "OGN-012",
+      1: "OGN-012a",
+      2: "OGN-012s",
+      3: "OGN-012b",
+      4: "OGN-012c",
+    };
     for (const [variant, cardCode] of Object.entries(expected)) {
       assert.deepEqual(
         getDeckFromCode(v3WithVariant(Number(variant))).mainDeck,

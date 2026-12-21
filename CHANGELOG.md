@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-21
+
+### Added
+
+- **`c` Variant**: Added the `c` variant suffix (id `4`) to the variant map, so decks containing `c` cards (such as the new rune variants, e.g. `SFD-R01c`) encode and decode instead of throwing `Unknown variant: 'c'`. It works everywhere a variant can appear: main deck, sideboard, chosen champion and additional legends, on plain, `R` and `SP` card numbers.
+
+### Compatibility
+
+- No deck-code format version change.
+- Existing deck codes remain stable because the new variant ID is appended after `b: 3`. Every committed golden vector still encodes and decodes byte-identically.
+- Unknown variant bytes (now `5` and above) still throw `Unknown variant code` on decode.
+- ⚠️ Decoders on 1.5.0 and 1.6.0 reject any code containing a `c` card with `Unknown variant code: 4`.
+- ⚠️ Decoders older than 1.5.0 do **not** throw: they silently drop the unknown suffix and return the base card (e.g. `OGN-012c` decodes as `OGN-012`). This applies to any v3–v5 code they can otherwise read; v6 codes are already rejected by their version guard.
+- Upgrade every consumer that decodes deck codes before decks with `c` cards are shared.
+
+---
+
 ## [1.6.0] - 2026-12-14
 
 ### Added
@@ -158,6 +175,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Version | Date       | Key Changes                                              |
 | ------- | ---------- | -------------------------------------------------------- |
+| 1.7.0   | 2026-12-21 | `c` variant identifier                                   |
+| 1.6.0   | 2026-12-14 | LGC set identifier                                       |
+| 1.5.0   | 2026-09-19 | Additional legends (Version 6), unknown variants throw   |
 | 1.4.0   | 2026-07-15 | High copy-count support (Version 5, sparse encoding)     |
 | 1.3.0   | 2026-07-01 | VEN and RAD set identifiers                              |
 | 1.2.0   | 2026-03-04 | Rune card support (R## format), UNL set                  |

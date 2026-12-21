@@ -84,7 +84,8 @@ export const VARIANT_MAP: Record<string, number> = {
 	s: 2,
 	"*": 2, // Alternative signed notation — shares the id with `s`
 	b: 3,
-	c: 4,  // Add new variant here with next available ID
+	c: 4,
+	d: 5,  // Add new variant here with next available ID
 };
 ```
 

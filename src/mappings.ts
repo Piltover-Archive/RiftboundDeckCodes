@@ -24,4 +24,5 @@ export const VARIANT_MAP: Record<string, number> = {
   s: 2,
   "*": 2, // Alternative signed notation
   b: 3,
+  c: 4,
 };
